@@ -19,14 +19,15 @@ Key points (not a substitute for the full policy):
 - Reserve private disclosures for credible security threats, including
   unexpected secret-dependent behavior where constant-time behavior is expected.
   Substantiate constant-time findings, preferably with `cargo checkct` where available.
-- If the verifier must already trust an attacker-chosen public key and the
-  only claimed impact is “universal signature forgery” under that key, report
-  the public-key handling defect as a **public bug**. An attacker can already
-  sign any message with a valid keypair granted the same trust. Name the
-  specific validation failure in the title and omit vulnerability labels and
-  severity ratings. Reserve private disclosure for a credible additional
-  impact, such as code execution while processing the key or forgery under
-  an honest signer's independently trusted key.
+- Do not open an issue or submit a private advisory about a side channel in
+  the hash computation unless the selected algorithm and mode promise
+  resistance to that channel. Argon2i and both `balloon-hash` modes (`Balloon`
+  and `BalloonM`) use password-independent block addressing. Argon2id does so
+  only for the first half of its first pass. Its later data-dependent accesses
+  are intentional. Side-channel resistance is **out of scope** for Argon2d,
+  `bcrypt-pbkdf`, `pbkdf2`, `scrypt`, `sha-crypt`, and `yescrypt`.
+  See [RFC 9106 §1](https://www.rfc-editor.org/rfc/rfc9106.html#section-1)
+  and the [Balloon design](https://crypto.stanford.edu/balloon/).
 - Zeroization issues belong in public, policy-compatible PRs or discussions,
   never private disclosures. Do not add blanket wipes of stack temporaries.
 - Follow existing project conventions and keep changes focused. Do not introduce
