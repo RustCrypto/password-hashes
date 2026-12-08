@@ -15,6 +15,10 @@ use {
     password_hash::{CustomizedPasswordHasher, PasswordHasher, Version},
 };
 
+/// Maximum length of the (Base64-encoded) salt: longer salts are truncated.
+#[cfg(feature = "alloc")]
+const SALT_MAX_LEN: usize = 16;
+
 /// SHA-crypt type for use with the [`PasswordHasher`] and [`PasswordVerifier`] traits, which can
 /// produce and verify password hashes in [`Modular Crypt Format`][`mcf`].
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
@@ -61,8 +65,10 @@ impl CustomizedPasswordHasher<PasswordHash> for ShaCrypt {
             return Err(Error::Version);
         }
 
-        // We compute the function over the Base64-encoded salt
-        let salt = Base64ShaCrypt::encode_string(salt);
+        // We compute the function over the Base64-encoded salt. Only its first 16 characters are
+        // used, so only those are stored in the hash, as in the reference implementation.
+        let mut salt = Base64ShaCrypt::encode_string(salt);
+        salt.truncate(SALT_MAX_LEN);
         let mut mcf_hash = PasswordHash::from_id(alg.to_str()).expect("should have valid ID");
 
         mcf_hash
