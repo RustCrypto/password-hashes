@@ -208,3 +208,28 @@ fn test_wrong_id() {
     let res = sha_crypt.verify_password(passwd, &hash);
     assert_eq!(res, Err(Error::Algorithm));
 }
+
+/// Only the first 16 characters of the salt are used, and the reference implementation (and e.g.
+/// glibc's `crypt`) only stores those in the resulting hash string.
+#[test]
+fn hash_truncates_long_salt() {
+    // "saltstringsaltstring" test vector: `$5$rounds=10000$saltstringsaltstring`
+    let salt = Base64ShaCrypt::decode_vec("saltstringsaltstring").unwrap();
+    let params = Params::new(10_000).unwrap();
+
+    let hash = ShaCrypt::from(Algorithm::Sha256Crypt)
+        .hash_password_with_params(b"Hello world!", &salt, params)
+        .unwrap();
+    assert_eq!(
+        hash.as_str(),
+        "$5$rounds=10000$saltstringsaltst$3xv.VbSHBb41AL9AvLeujZkZRBAwqFMz2.opqey6IcA"
+    );
+
+    let hash = ShaCrypt::from(Algorithm::Sha512Crypt)
+        .hash_password_with_params(b"Hello world!", &salt, params)
+        .unwrap();
+    assert_eq!(
+        hash.as_str(),
+        "$6$rounds=10000$saltstringsaltst$OW1/O6BYHV6BcXZu8QVeXbDWra3Oeqh0sbHbbMCVNSnCM/UrjmM0Dp8vOuZeHBy/YTBmSK6H9qs/y3RnOaw5v."
+    );
+}
