@@ -55,6 +55,9 @@ extern crate alloc;
 use pbkdf2::pbkdf2_hmac;
 use sha2::Sha256;
 
+#[cfg(feature = "zeroize")]
+use zeroize::Zeroize;
+
 mod block_mix;
 /// Errors for `scrypt` operations.
 pub mod errors;
@@ -125,6 +128,13 @@ pub fn scrypt(
     romix_parallel(nr128, r128, n, &mut b);
 
     pbkdf2_hmac::<Sha256>(password, &b, 1, output);
+
+    // `b` holds password-derived state: first the PBKDF2 output of the
+    // password and salt, then the ROMix result that feeds the final PBKDF2
+    // step. Wipe it before the allocation is returned to the heap.
+    #[cfg(feature = "zeroize")]
+    b.zeroize();
+
     Ok(())
 }
 
@@ -136,6 +146,15 @@ fn romix_sequential(nr128: usize, r128: usize, n: usize, b: &mut [u8]) {
     b.chunks_mut(r128).for_each(|chunk| {
         romix::scrypt_ro_mix(chunk, &mut v, &mut t, n);
     });
+
+    // `v` is the ROMix scratch space (N * 128 * r bytes) and `t` the block
+    // buffer; both are derived from the password. Wipe them explicitly because
+    // a `Vec` drop does not.
+    #[cfg(feature = "zeroize")]
+    {
+        v.zeroize();
+        t.zeroize();
+    }
 }
 
 #[cfg(feature = "parallel")]
@@ -146,6 +165,13 @@ fn romix_parallel(nr128: usize, r128: usize, n: usize, b: &mut [u8]) {
         let mut v = vec![0u8; nr128];
         let mut t = vec![0u8; r128];
         romix::scrypt_ro_mix(chunk, &mut v, &mut t, n);
+
+        // Per-chunk scratch, wiped before it is freed.
+        #[cfg(feature = "zeroize")]
+        {
+            v.zeroize();
+            t.zeroize();
+        }
     });
 }
 

@@ -411,6 +411,7 @@ dependencies = [
  "rayon",
  "salsa20",
  "sha2",
+ "zeroize",
 ]
 
 [[package]]
