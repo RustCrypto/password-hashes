@@ -191,6 +191,12 @@ impl Blocks {
 impl Drop for Blocks {
     fn drop(&mut self) {
         use alloc::alloc::{Layout, dealloc};
+
+        #[cfg(feature = "zeroize")]
+        for block in self.as_slice() {
+            block.zeroize();
+        }
+
         // SAFETY: layout was checked during construction
         let layout = unsafe { Layout::array::<Block>(self.len).unwrap_unchecked() };
         // SAFETY: we use `dealloc` correctly with the previously allocated pointer
