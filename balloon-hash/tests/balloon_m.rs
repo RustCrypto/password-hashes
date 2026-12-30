@@ -1,4 +1,4 @@
-use balloon_hash::{Algorithm, Balloon, Params};
+use balloon_hash::{Algorithm, Balloon, Error, Params};
 use digest::array::Array;
 use hex_literal::hex;
 
@@ -106,4 +106,20 @@ fn test_vectors() {
             test_vector.output,
         );
     }
+}
+
+#[test]
+fn memory_size_overflow() {
+    // `s_cost * p_cost` is 2^32, which must not wrap around to zero when
+    // checking the size of the provided memory.
+    let balloon = Balloon::<sha2::Sha256>::new(
+        Algorithm::BalloonM,
+        Params::new(1 << 16, 1, 1 << 16).unwrap(),
+        None,
+    );
+
+    assert_eq!(
+        balloon.hash_password_with_memory(b"password", b"salt", &mut []),
+        Err(Error::MemoryTooLittle),
+    );
 }
