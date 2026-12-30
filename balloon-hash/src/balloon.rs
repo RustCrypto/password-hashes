@@ -49,7 +49,12 @@ where
     let output_xor = {
         use rayon::iter::{ParallelBridge, ParallelIterator};
 
-        if memory_blocks.len() < (params.s_cost.get() * params.p_cost.get()) as usize {
+        // Multiply as `usize` so that the product can't wrap around for large parameters.
+        let memory_len = (params.s_cost.get() as usize)
+            .checked_mul(params.p_cost.get() as usize)
+            .ok_or(Error::MemoryTooLittle)?;
+
+        if memory_blocks.len() < memory_len {
             return Err(Error::MemoryTooLittle);
         }
 
