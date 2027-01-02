@@ -85,6 +85,21 @@ impl Params {
             return Err(Error::Params);
         }
 
+        // `n` is only defined for powers of two larger than 1, and `r` and
+        // `p` must both be non-zero. Rejecting these here keeps `Params`
+        // values constructible through this constructor encodable (via
+        // `Display`) and usable by the KDF, instead of panicking on the
+        // division below or silently encoding a smaller power of two.
+        // The `r * p` bound matches the checks in `encode` and the KDF body.
+        if n <= 1
+            || !n.is_power_of_two()
+            || r == 0
+            || p == 0
+            || u64::from(r) * u64::from(p) >= (1 << 30)
+        {
+            return Err(Error::Params);
+        }
+
         if mode.is_rw()
             && (n / u64::from(p) <= 1
                 || r < RMIN
@@ -529,5 +544,36 @@ mod tests {
         // NROM set
         // TODO(tarcieri): support NROM
         assert!("jC559".parse::<Params>().is_err());
+    }
+
+    #[test]
+    fn invalid_params() {
+        for mode in [Mode::Classic, Mode::Worm, Mode::Rw] {
+            // `n` must be a power of two larger than 1: other values were
+            // previously accepted and then either panicked in `Display`
+            // (`n <= 1`) or silently encoded as a smaller power of two.
+            for n in [0, 1, 3, 5, 6, 7, 4095] {
+                assert!(Params::new(mode, n, 8, 1).is_err(), "mode={mode:?} n={n}");
+            }
+
+            // `r` and `p` must be non-zero: `p = 0` previously panicked
+            // with a division by zero in `Mode::Rw`, and `r = 0` / `p = 0`
+            // in the other modes produced params whose `Display` panicked.
+            assert!(Params::new(mode, 4096, 0, 1).is_err(), "mode={mode:?}");
+            assert!(Params::new(mode, 4096, 8, 0).is_err(), "mode={mode:?}");
+
+            // `r * p` must stay below the bound enforced by `encode` and
+            // the KDF body.
+            assert!(
+                Params::new(mode, 4096, 1 << 15, 1 << 15).is_err(),
+                "mode={mode:?}"
+            );
+        }
+
+        // Valid params in every mode still construct and round-trip.
+        for mode in [Mode::Classic, Mode::Worm, Mode::Rw] {
+            let params = Params::new(mode, 4096, 8, 1).unwrap();
+            assert_eq!(params.to_string().parse::<Params>().unwrap(), params);
+        }
     }
 }
